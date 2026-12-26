@@ -1,0 +1,810 @@
+import React, { useMemo, useState, useEffect } from "react";
+import { supabase } from "./lib/supabaseClient";
+
+// DEMO POSTS
+const initialPosts = [
+  {
+    id: 1,
+    name: "Amara Okafor",
+    handle: "@amara_o",
+    time: "25 minutes ago",
+    avatar: "AO",
+    color: "peach",
+    text: "A little progress every day adds up to big results. What is one thing you are working towards this week?",
+    likes: 24,
+    comments: 6,
+    liked: false,
+  },
+  {
+    id: 2,
+    name: "Daniel James",
+    handle: "@danielj",
+    time: "1 hour ago",
+    avatar: "DJ",
+    color: "blue",
+    text: "Finally finished my first website project. The learning process has been challenging, but showing up consistently really makes a difference.",
+    likes: 41,
+    comments: 9,
+    liked: false,
+  },
+  {
+    id: 3,
+    name: "Nneka Eze",
+    handle: "@nnekae",
+    time: "3 hours ago",
+    avatar: "NE",
+    color: "green",
+    text: "Good people, good ideas and meaningful conversations. That is the kind of community I want to be part of.",
+    likes: 18,
+    comments: 3,
+    liked: false,
+  },
+];
+
+// PEOPLE
+const people = [
+  { name: "Amara Okafor", detail: "Product designer", initials: "AO", color: "peach" },
+  { name: "Daniel James", detail: "Web developer", initials: "DJ", color: "blue" },
+  { name: "Nneka Eze", detail: "Entrepreneur", initials: "NE", color: "green" },
+];
+
+// AVATAR COMPONENT
+function Avatar({ initials, color = "blue", small = false }) {
+  return (
+    <div className={`avatar ${color} ${small ? "small" : ""}`}>
+      {initials}
+    </div>
+  );
+}
+const authInputStyle = {
+  width: "100%",
+  padding: "13px",
+  marginBottom: "15px",
+  border: "1px solid #ddd",
+  borderRadius: "8px",
+  fontSize: "15px",
+  boxSizing: "border-box",
+};
+// MAIN APP
+function App() {
+  const [active, setActive] = useState("Home");
+  const [posts, setPosts] = useState(initialPosts);
+  const [draft, setDraft] = useState("");
+  const [notice, setNotice] = useState("");
+  const [following, setFollowing] = useState([]);
+  const [message, setMessage] = useState("");
+
+  const [messages, setMessages] = useState([
+    { from: "them", text: "Hey! Welcome to ConnectHub." },
+    { from: "me", text: "Thanks! Glad to be here." },
+  ]);
+
+  // AUTHENTICATION STATES
+const [session, setSession] = useState(null);
+const [authMode, setAuthMode] = useState("login");
+const [authLoading, setAuthLoading] = useState(false);
+const [authError, setAuthError] = useState("");
+const [authMessage, setAuthMessage] = useState("");
+
+const [authForm, setAuthForm] = useState({
+  fullName: "",
+  username: "",
+  email: "",
+  password: "",
+});
+useEffect(() => {
+  supabase.auth.getSession().then(({ data: { session } }) => {
+    setSession(session);
+  });
+
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange((_event, session) => {
+    setSession(session);
+  });
+
+  return () => subscription.unsubscribe();
+}, []);
+
+  // SUPABASE CONNECTION TEST
+  useEffect(() => {
+    async function testConnection() {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("*")
+        .limit(1);
+
+      if (error) {
+        console.log("Supabase response:", error.message);
+      } else {
+        console.log("Supabase connected successfully!", data);
+      }
+    }
+
+    testConnection();
+  }, []);
+
+  // PAGE TITLE
+  const pageTitle = useMemo(
+    () =>
+      ({
+        Home: "Your feed",
+        Explore: "Explore people",
+        Messages: "Messages",
+        Notifications: "Notifications",
+        Profile: "Your profile",
+        Settings: "Settings",
+      }[active] || active),
+    [active]
+  );
+// HANDLE AUTH FORM CHANGES
+function handleAuthChange(event) {
+  const { name, value } = event.target;
+
+  setAuthForm((current) => ({
+    ...current,
+    [name]: value,
+  }));
+}
+
+// REGISTER USER
+async function signUp(event) {
+  event.preventDefault();
+
+  setAuthError("");
+  setAuthMessage("");
+
+  if (authForm.password.length < 6) {
+    setAuthError("Password must be at least 6 characters.");
+    return;
+  }
+
+  setAuthLoading(true);
+
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email: authForm.email,
+      password: authForm.password,
+      options: {
+        data: {
+          full_name: authForm.fullName,
+          username: authForm.username,
+        },
+      },
+    });
+
+    if (error) throw error;
+
+    if (data.user) {
+      setAuthMessage(
+        "Registration successful! Please check your email to verify your account."
+      );
+    }
+  } catch (error) {
+    setAuthError(error.message);
+  } finally {
+    setAuthLoading(false);
+  }
+}
+
+// LOGIN USER
+async function signIn(event) {
+  event.preventDefault();
+
+  setAuthError("");
+  setAuthMessage("");
+  setAuthLoading(true);
+
+  try {
+    const { error } = await supabase.auth.signInWithPassword({
+      email: authForm.email,
+      password: authForm.password,
+    });
+
+    if (error) throw error;
+  } catch (error) {
+    setAuthError(error.message);
+  } finally {
+    setAuthLoading(false);
+  }
+}
+
+// LOGOUT USER
+async function signOut() {
+  const { error } = await supabase.auth.signOut();
+
+  if (error) {
+    setAuthError(error.message);
+  }
+}
+  // PUBLISH POST
+  function publishPost(event) {
+    event.preventDefault();
+
+    if (!draft.trim()) return;
+
+    const newPost = {
+      id: Date.now(),
+      name: "You",
+      handle: "@you",
+      time: "Just now",
+      avatar: "YOU",
+      color: "purple",
+      text: draft.trim(),
+      likes: 0,
+      comments: 0,
+      liked: false,
+    };
+
+    setPosts((current) => [newPost, ...current]);
+    setDraft("");
+    setNotice("Your post has been published in this demo.");
+
+    window.setTimeout(() => setNotice(""), 3000);
+
+    setActive("Home");
+  }
+
+  // LIKE POSTS
+  function toggleLike(id) {
+    setPosts((current) =>
+      current.map((post) =>
+        post.id === id
+          ? {
+              ...post,
+              liked: !post.liked,
+              likes: post.likes + (post.liked ? -1 : 1),
+            }
+          : post
+      )
+    );
+  }
+
+  // FOLLOW PEOPLE
+  function toggleFollow(name) {
+    setFollowing((current) =>
+      current.includes(name)
+        ? current.filter((item) => item !== name)
+        : [...current, name]
+    );
+  }
+
+  // SEND MESSAGE
+  function sendMessage(event) {
+    event.preventDefault();
+
+    if (!message.trim()) return;
+
+    setMessages((current) => [
+      ...current,
+      { from: "me", text: message.trim() },
+    ]);
+
+    setMessage("");
+  }
+
+  // NAVIGATION ITEMS
+  const navItems = [
+    ["Home", "⌂"],
+    ["Explore", "⌕"],
+    ["Messages", "✉"],
+    ["Notifications", "♡"],
+    ["Profile", "◉"],
+    ["Settings", "⚙"],
+  ];
+// SHOW LOGIN OR REGISTRATION PAGE IF USER IS NOT LOGGED IN
+if (!session) {
+  return (
+    <div style={{
+      minHeight: "100vh",
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center",
+      background: "#f3f4f6",
+      fontFamily: "Arial, sans-serif",
+      padding: "20px"
+    }}>
+      <div style={{
+        background: "white",
+        padding: "35px",
+        borderRadius: "15px",
+        width: "100%",
+        maxWidth: "400px",
+        boxShadow: "0 4px 20px rgba(0,0,0,0.08)"
+      }}>
+        <h1 style={{ textAlign: "center", color: "#2563eb" }}>
+          ConnectHub
+        </h1>
+
+        <h2 style={{ textAlign: "center" }}>
+          {authMode === "login" ? "Welcome Back!" : "Create Your Account"}
+        </h2>
+
+        <p style={{ textAlign: "center", color: "#666" }}>
+          {authMode === "login"
+            ? "Log in to continue to ConnectHub."
+            : "Join our growing community today."}
+        </p>
+
+        <form onSubmit={authMode === "login" ? signIn : signUp}>
+
+          {authMode === "register" && (
+            <>
+              <input
+                name="fullName"
+                placeholder="Full Name"
+                value={authForm.fullName}
+                onChange={handleAuthChange}
+                required
+                style={authInputStyle}
+              />
+
+              <input
+                name="username"
+                placeholder="Username"
+                value={authForm.username}
+                onChange={handleAuthChange}
+                required
+                style={authInputStyle}
+              />
+            </>
+          )}
+
+          <input
+            type="email"
+            name="email"
+            placeholder="Email Address"
+            value={authForm.email}
+            onChange={handleAuthChange}
+            required
+            style={authInputStyle}
+          />
+
+          <input
+            type="password"
+            name="password"
+            placeholder="Password"
+            value={authForm.password}
+            onChange={handleAuthChange}
+            required
+            style={authInputStyle}
+          />
+
+          {authError && (
+            <p style={{ color: "red" }}>{authError}</p>
+          )}
+
+          {authMessage && (
+            <p style={{ color: "green" }}>{authMessage}</p>
+          )}
+
+          <button
+            type="submit"
+            disabled={authLoading}
+            style={{
+              width: "100%",
+              padding: "13px",
+              background: "#2563eb",
+              color: "white",
+              border: "none",
+              borderRadius: "8px",
+              cursor: "pointer",
+              fontSize: "16px",
+              marginTop: "10px"
+            }}
+          >
+            {authLoading
+              ? "Please wait..."
+              : authMode === "login"
+              ? "Log In"
+              : "Create Account"}
+          </button>
+        </form>
+
+        <p style={{ textAlign: "center", marginTop: "20px" }}>
+          {authMode === "login"
+            ? "Don't have an account?"
+            : "Already have an account?"}
+
+          <button
+            onClick={() => {
+              setAuthMode(authMode === "login" ? "register" : "login");
+              setAuthError("");
+              setAuthMessage("");
+            }}
+            style={{
+              border: "none",
+              background: "none",
+              color: "#2563eb",
+              cursor: "pointer",
+              fontWeight: "bold"
+            }}
+          >
+            {authMode === "login" ? " Sign Up" : " Log In"}
+          </button>
+        </p>
+      </div>
+    </div>
+  );
+}
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-mark">C</span>
+          <span>
+            Connect<span className="brand-light">Hub</span>
+          </span>
+        </div>
+
+        <button
+          className="compose-side"
+          onClick={() => setActive("Home")}
+        >
+          ＋ <span>Create a post</span>
+        </button>
+
+        <nav className="nav-list" aria-label="Main navigation">
+          {navItems.map(([label, icon]) => (
+            <button
+              key={label}
+              className={`nav-item ${active === label ? "active" : ""}`}
+              onClick={() => setActive(label)}
+            >
+              <span className="nav-icon">{icon}</span>
+              {label}
+              {label === "Messages" && <span className="nav-dot" />}
+            </button>
+          ))}
+        </nav>
+
+        <div className="sidebar-bottom">
+          <Avatar initials="YOU" color="purple" />
+          <div>
+            <strong>Your account</strong>
+            <span>@you</span>
+          </div>
+          <span className="more">···</span>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div>
+            <span className="eyebrow">COMMUNITY</span>
+            <h1>{pageTitle}</h1>
+          </div>
+
+          <div className="top-actions">
+            <button
+              className="icon-button"
+              aria-label="Search"
+              onClick={() => setActive("Explore")}
+            >
+              ⌕
+            </button>
+            <Avatar initials="YOU" color="purple" small />
+          </div>
+        </header>
+
+        {/* HOME PAGE */}
+        {active === "Home" && (
+          <div className="content-grid">
+            <section className="feed-column">
+              <div className="welcome-card">
+                <div>
+                  <span className="eyebrow light">
+                    YOUR COMMUNITY, YOUR SPACE
+                  </span>
+                  <h2>
+                    Good things happen
+                    <br />
+                    when we connect.
+                  </h2>
+                  <p>
+                    Share an update, discover new people and join the
+                    conversation.
+                  </p>
+                </div>
+                <div className="welcome-art">✳</div>
+              </div>
+
+              <form className="composer card" onSubmit={publishPost}>
+                <div className="composer-row">
+                  <Avatar initials="YOU" color="purple" />
+                  <textarea
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="What would you like to share?"
+                    rows="2"
+                  />
+                </div>
+
+                <div className="composer-footer">
+                  <span className="muted">
+                    Be kind. Share something meaningful.
+                  </span>
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={!draft.trim()}
+                  >
+                    Publish post
+                  </button>
+                </div>
+              </form>
+
+              {notice && <div className="notice">{notice}</div>}
+
+              <div className="section-heading">
+                <h3>Latest posts</h3>
+                <button className="text-button">For you⌄</button>
+              </div>
+
+              {posts.map((post) => (
+                <article className="post-card card" key={post.id}>
+                  <div className="post-head">
+                    <Avatar initials={post.avatar} color={post.color} />
+
+                    <div className="post-author">
+                      <strong>{post.name}</strong>
+                      <span>
+                        {post.handle} · {post.time}
+                      </span>
+                    </div>
+
+                    <button className="more" aria-label="More options">
+                      ···
+                    </button>
+                  </div>
+
+                  <p className="post-text">{post.text}</p>
+
+                  <div className="post-stats">
+                    <span>{post.likes} likes</span>
+                    <span>{post.comments} comments</span>
+                  </div>
+
+                  <div className="post-actions">
+                    <button
+                      className={post.liked ? "liked" : ""}
+                      onClick={() => toggleLike(post.id)}
+                    >
+                      {post.liked ? "♥ Liked" : "♡ Like"}
+                    </button>
+
+                    <button
+                      onClick={() =>
+                        setNotice(
+                          "Comments will be added in the next development stage."
+                        )
+                      }
+                    >
+                      ▢ Comment
+                    </button>
+
+                    <button
+                      onClick={() =>
+                        setNotice(
+                          "Post sharing will be added in a later version."
+                        )
+                      }
+                    >
+                      ↗ Share
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </section>
+
+            <aside className="right-column">
+              <div className="card side-card">
+                <div className="section-heading">
+                  <h3>People to connect</h3>
+                  <button
+                    className="text-button"
+                    onClick={() => setActive("Explore")}
+                  >
+                    See all
+                  </button>
+                </div>
+
+                {people.map((person) => (
+                  <div className="person-row" key={person.name}>
+                    <Avatar
+                      initials={person.initials}
+                      color={person.color}
+                      small
+                    />
+
+                    <div className="person-info">
+                      <strong>{person.name}</strong>
+                      <span>{person.detail}</span>
+                    </div>
+
+                    <button
+                      className={`follow-button ${
+                        following.includes(person.name) ? "following" : ""
+                      }`}
+                      onClick={() => toggleFollow(person.name)}
+                    >
+                      {following.includes(person.name)
+                        ? "Following"
+                        : "Follow"}
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="tip-card">
+                <span>✦ A COMMUNITY NOTE</span>
+                <h3>Make room for good conversations.</h3>
+                <p>
+                  Respect different views, protect your privacy and help make
+                  this a welcoming space.
+                </p>
+              </div>
+            </aside>
+          </div>
+        )}
+
+        {/* EXPLORE PAGE */}
+        {active === "Explore" && (
+          <section className="simple-page">
+            <div className="card page-card">
+              <span className="eyebrow">FIND YOUR PEOPLE</span>
+              <h2>Discover people</h2>
+              <p className="muted">
+                Meet members of the ConnectHub community.
+              </p>
+
+              {people.map((person) => (
+                <div className="person-row explore-person" key={person.name}>
+                  <Avatar
+                    initials={person.initials}
+                    color={person.color}
+                  />
+
+                  <div className="person-info">
+                    <strong>{person.name}</strong>
+                    <span>{person.detail}</span>
+                  </div>
+
+                  <button
+                    className={`follow-button ${
+                      following.includes(person.name) ? "following" : ""
+                    }`}
+                    onClick={() => toggleFollow(person.name)}
+                  >
+                    {following.includes(person.name)
+                      ? "Following"
+                      : "Follow"}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* MESSAGES PAGE */}
+        {active === "Messages" && (
+          <section className="simple-page">
+            <div className="card chat-card">
+              <div className="chat-heading">
+                <Avatar initials="AO" color="peach" />
+                <div>
+                  <strong>Amara Okafor</strong>
+                  <span className="online-label">● Demo conversation</span>
+                </div>
+              </div>
+
+              <div className="chat-messages">
+                {messages.map((item, index) => (
+                  <div
+                    key={index}
+                    className={`bubble ${
+                      item.from === "me" ? "mine" : ""
+                    }`}
+                  >
+                    {item.text}
+                  </div>
+                ))}
+              </div>
+
+              <form className="chat-form" onSubmit={sendMessage}>
+                <input
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Write a message..."
+                />
+
+                <button
+                  className="primary-button"
+                  disabled={!message.trim()}
+                >
+                  Send
+                </button>
+              </form>
+
+              <p className="demo-note">
+                This is a local demonstration. Messages are not sent to
+                another person yet.
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* NOTIFICATIONS PAGE */}
+        {active === "Notifications" && (
+          <section className="simple-page">
+            <div className="card page-card">
+              <h2>You're all caught up</h2>
+              <p className="muted">
+                New likes, comments and connection requests will appear here
+                when notifications are connected.
+              </p>
+            </div>
+          </section>
+        )}
+
+        {/* PROFILE PAGE */}
+        {active === "Profile" && (
+          <section className="simple-page">
+            <div className="card page-card profile-card">
+              <Avatar initials="YOU" color="purple" />
+              <h2>Your name</h2>
+              <p className="muted">@you · New member</p>
+
+              <p>
+                Welcome to my ConnectHub profile. I'm here to connect and
+                share ideas.
+              </p>
+
+              <div className="profile-numbers">
+                <span>
+                  <strong>
+                    {posts.filter((p) => p.name === "You").length}
+                  </strong>{" "}
+                  Posts
+                </span>
+
+                <span>
+                  <strong>{following.length}</strong> Following
+                </span>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* SETTINGS PAGE */}
+        {active === "Settings" && (
+          <section className="simple-page">
+            <div className="card page-card">
+              <h2>Settings</h2>
+              <p className="muted">
+                Account, privacy and notification settings will be built in
+                a later stage.
+              </p>
+
+              <div className="setting-row">
+                <span>Application</span>
+                <strong>ConnectHub demo · v0.1</strong>
+              </div>
+
+              <div className="setting-row">
+                <span>Account</span>
+                <strong>Local preview</strong>
+              </div>
+            </div>
+          </section>
+        )}
+
+        <footer className="footer">
+          ConnectHub <span>·</span> A new way to connect
+        </footer>
+      </main>
+    </div>
+  );
+}
+
+export default App;
