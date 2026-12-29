@@ -362,33 +362,41 @@ async function saveProfile(event) {
   }
 }
   // PUBLISH POST
-  function publishPost(event) {
-    event.preventDefault();
+function publishPost(event) {
+  event.preventDefault();
 
-    if (!draft.trim()) return;
+  if (!draft.trim()) return;
 
-    const newPost = {
-      id: Date.now(),
-      name: "You",
-      handle: "@you",
-      time: "Just now",
-      avatar: "YOU",
-      color: "purple",
-      text: draft.trim(),
-      likes: 0,
-      comments: 0,
-      liked: false,
-    };
+  const newPost = {
+    id: Date.now(),
+    user_id: session?.user?.id,
+    name: userProfile?.full_name || "ConnectHub Member",
+    handle: "@" + (userProfile?.username || "user"),
+    avatar: userProfile?.full_name
+      ? userProfile.full_name
+          .split(" ")
+          .map((word) => word[0])
+          .join("")
+          .slice(0, 2)
+          .toUpperCase()
+      : "U",
+    avatar_url: userProfile?.avatar_url || null,
+    time: "Just now",
+    color: "purple",
+    text: draft.trim(),
+    likes: 0,
+    comments: 0,
+    liked: false,
+  };
 
-    setPosts((current) => [newPost, ...current]);
-    setDraft("");
-    setNotice("Your post has been published in this demo.");
+  setPosts((current) => [newPost, ...current]);
+  setDraft("");
+  setNotice("Your post has been published!");
 
-    window.setTimeout(() => setNotice(""), 3000);
+  window.setTimeout(() => setNotice(""), 3000);
 
-    setActive("Home");
-  }
-
+  setActive("Home");
+}
   // LIKE POSTS
   function toggleLike(id) {
     setPosts((current) =>
@@ -744,7 +752,20 @@ if (!session) {
               {posts.map((post) => (
                 <article className="post-card card" key={post.id}>
                   <div className="post-head">
-                    <Avatar initials={post.avatar} color={post.color} />
+{post.avatar_url ? (
+  <img
+    src={post.avatar_url}
+    alt={post.name}
+    style={{
+      width: "42px",
+      height: "42px",
+      borderRadius: "50%",
+      objectFit: "cover",
+    }}
+  />
+) : (
+  <Avatar initials={post.avatar} color={post.color} />
+)}
 
                     <div className="post-author">
                       <strong>{post.name}</strong>
