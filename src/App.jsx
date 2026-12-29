@@ -120,6 +120,67 @@ useEffect(() => {
   return () => subscription.unsubscribe();
 }, []);
 useEffect(() => {
+  if (!session?.user) return;
+
+  const channel = supabase
+    .channel("connecthub-live-updates")
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "posts",
+      },
+     (payload) => {
+  console.log("New post received:", payload.new);
+
+  setPosts((current) => {
+    const alreadyExists = current.some(
+      (post) => post.id === payload.new.id
+    );
+
+    if (alreadyExists) return current;
+
+    return [
+      {
+        id: payload.new.id,
+        user_id: payload.new.user_id,
+        name: "ConnectHub Member",
+        handle: "@user",
+        avatar: "U",
+        avatar_url: null,
+        time: "Just now",
+        color: "purple",
+        text: payload.new.content,
+        likes: 0,
+        comments: 0,
+        liked: false,
+      },
+      ...current,
+    ];
+  });
+}
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "comments",
+      },
+      (payload) => {
+        console.log("New comment received:", payload.new);
+      }
+    )
+    .subscribe((status) => {
+      console.log("ConnectHub Realtime:", status);
+    });
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}, [session]);
+useEffect(() => {
   async function loadUserProfile() {
     if (!session?.user) {
       setUserProfile(null);
