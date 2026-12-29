@@ -79,6 +79,16 @@ function App() {
     { from: "me", text: "Thanks! Glad to be here." },
   ]);
 const [userProfile, setUserProfile] = useState(null);
+const [editingProfile, setEditingProfile] = useState(false);
+const [profileLoading, setProfileLoading] = useState(false);
+const [avatarFile, setAvatarFile] = useState(null);
+const [profileMessage, setProfileMessage] = useState("");
+
+const [profileForm, setProfileForm] = useState({
+  full_name: "",
+  username: "",
+  bio: "",
+});
 
   // AUTHENTICATION STATES
 const [session, setSession] = useState(null);
@@ -126,6 +136,11 @@ useEffect(() => {
 
     setUserProfile(data);
   }
+  setProfileForm({
+  full_name: data.full_name || "",
+  username: data.username || "",
+  bio: data.bio || "",
+});
 
   loadUserProfile();
 }, [session]);
@@ -268,6 +283,81 @@ async function signOut() {
 
   if (error) {
     setAuthError(error.message);
+  }
+}
+// HANDLE PROFILE FORM CHANGES
+function handleProfileChange(event) {
+  const { name, value } = event.target;
+
+  setProfileForm((current) => ({
+    ...current,
+    [name]: value,
+  }));
+}
+
+// SAVE PROFILE CHANGES
+async function saveProfile(event) {
+  event.preventDefault();
+
+  if (!session?.user) return;
+
+  setProfileLoading(true);
+  setProfileMessage("");
+
+  try {
+    let avatarUrl = userProfile?.avatar_url || null;
+
+    // UPLOAD PROFILE PICTURE
+    if (avatarFile) {
+      if (!avatarFile.type.startsWith("image/")) {
+        throw new Error("Please select a valid image.");
+      }
+
+      if (avatarFile.size > 5 * 1024 * 1024) {
+        throw new Error("Image must not exceed 5MB.");
+      }
+
+      const fileExtension = avatarFile.name.split(".").pop();
+
+      const filePath = `${session.user.id}/${Date.now()}.${fileExtension}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("avatars")
+        .upload(filePath, avatarFile);
+
+      if (uploadError) throw uploadError;
+
+      const { data: publicUrlData } = supabase.storage
+        .from("avatars")
+        .getPublicUrl(filePath);
+
+      avatarUrl = publicUrlData.publicUrl;
+    }
+
+    // SAVE PROFILE INFORMATION
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: profileForm.full_name,
+        username: profileForm.username,
+        bio: profileForm.bio,
+        avatar_url: avatarUrl,
+      })
+      .eq("id", session.user.id)
+      .select()
+      .single();
+
+    if (error) throw error;
+
+    setUserProfile(data);
+    setAvatarFile(null);
+    setEditingProfile(false);
+    setProfileMessage("Profile updated successfully!");
+
+  } catch (error) {
+    setProfileMessage(error.message);
+  } finally {
+    setProfileLoading(false);
   }
 }
   // PUBLISH POST
@@ -857,49 +947,142 @@ if (!session) {
         )}
 
         {/* PROFILE PAGE */}
-       {active === "Profile" && (
+     {active === "Profile" && (
   <section className="simple-page">
     <div className="card page-card profile-card">
 
-      <Avatar
-        initials={
-          userProfile?.full_name
-            ? userProfile.full_name
-                .split(" ")
-                .map((word) => word[0])
-                .join("")
-                .slice(0, 2)
-                .toUpperCase()
-            : "U"
-        }
-        color="purple"
-      />
+      {userProfile?.avatar_url ? (
+        <img
+          src={userProfile.avatar_url}
+          alt="Profile"
+          className="avatar"
+          style={{
+            width: "85px",
+            height: "85px",
+            borderRadius: "50%",
+            objectFit: "cover",
+          }}
+        />
+      ) : (
+        <Avatar
+          initials={
+            userProfile?.full_name
+              ? userProfile.full_name
+                  .split(" ")
+                  .map((word) => word[0])
+                  .join("")
+                  .slice(0, 2)
+                  .toUpperCase()
+              : "U"
+          }
+          color="purple"
+        />
+      )}
 
-      <h2>
-        {userProfile?.full_name || "Loading profile..."}
-      </h2>
+      {editingProfile ? (
+        <form onSubmit={saveProfile} style={{ width: "100%", marginTop: "20px" }}>
+<label>Profile Picture</label>
 
-      <p className="muted">
-        @{userProfile?.username || "username"} · ConnectHub Member
-      </p>
+<input
+  type="file"
+  accept="image/*"
+  onChange={(event) => {
+    setAvatarFile(event.target.files[0]);
+  }}
+  style={{ marginBottom: "15px" }}
+/>
+          <label>Full Name</label>
+          <input
+            type="text"
+            name="full_name"
+            value={profileForm.full_name}
+            onChange={handleProfileChange}
+            required
+            style={authInputStyle}
+          />
 
-      <p>
-        {userProfile?.bio ||
-          "Welcome to my ConnectHub profile. I'm here to connect and share ideas."}
-      </p>
+          <label>Username</label>
+          <input
+            type="text"
+            name="username"
+            value={profileForm.username}
+            onChange={handleProfileChange}
+            required
+            style={authInputStyle}
+          />
 
-      <div className="profile-numbers">
-        <span>
-          <strong>
-            {posts.filter((p) => p.name === "You").length}
-          </strong>{" "}
-          Posts
-        </span>
+          <label>Bio</label>
+          <textarea
+            name="bio"
+            value={profileForm.bio}
+            onChange={handleProfileChange}
+            placeholder="Tell people about yourself..."
+            rows="4"
+            style={authInputStyle}
+          />
 
-        <span>
-          <strong>{following.length}</strong> Following
-        </span>
-      </div>
+          <button type="submit" disabled={profileLoading}>
+            {profileLoading ? "Saving..." : "Save Changes"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setEditingProfile(false)}
+          >
+            Cancel
+          </button>
+
+        </form>
+      ) : (
+        <>
+          <h2>
+            {userProfile?.full_name || "Loading profile..."}
+          </h2>
+
+          <p className="muted">
+            @{userProfile?.username || "username"} · ConnectHub Member
+          </p>
+
+          <p>
+            {userProfile?.bio ||
+              "Welcome to my ConnectHub profile. I'm here to connect and share ideas."}
+          </p>
+
+          <button
+            onClick={() => setEditingProfile(true)}
+            style={{
+              padding: "10px 20px",
+              background: "#2563eb",
+              color: "white",
+              border: "none",
+              borderRadius: "8px",
+              cursor: "pointer",
+              margin: "15px 0",
+            }}
+          >
+            Edit Profile
+          </button>
+
+          <div className="profile-numbers">
+            <span>
+              <strong>
+                {posts.filter((p) => p.name === "You").length}
+              </strong>{" "}
+              Posts
+            </span>
+
+            <span>
+              <strong>{following.length}</strong> Following
+            </span>
+          </div>
+        </>
+      )}
+
+      {profileMessage && (
+        <p style={{ marginTop: "12px" }}>
+          {profileMessage}
+        </p>
+      )}
 
     </div>
   </section>
