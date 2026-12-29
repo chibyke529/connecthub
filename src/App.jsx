@@ -78,6 +78,7 @@ function App() {
     { from: "them", text: "Hey! Welcome to ConnectHub." },
     { from: "me", text: "Thanks! Glad to be here." },
   ]);
+const [userProfile, setUserProfile] = useState(null);
 
   // AUTHENTICATION STATES
 const [session, setSession] = useState(null);
@@ -105,6 +106,29 @@ useEffect(() => {
 
   return () => subscription.unsubscribe();
 }, []);
+useEffect(() => {
+  async function loadUserProfile() {
+    if (!session?.user) {
+      setUserProfile(null);
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", session.user.id)
+      .single();
+
+    if (error) {
+      console.error("Profile loading error:", error.message);
+      return;
+    }
+
+    setUserProfile(data);
+  }
+
+  loadUserProfile();
+}, [session]);
 
   // SUPABASE CONNECTION TEST
   useEffect(() => {
@@ -350,15 +374,15 @@ if (!session) {
             </>
           )}
 
-          <input
-            type="email"
-            name="email"
-            placeholder="Email Address"
-            value={authForm.email}
-            onChange={handleAuthChange}
-            required
-            style={authInputStyle}
-          />
+         <input
+  type="text"
+  name="email"
+  placeholder="Email Address or Username"
+  value={authForm.email}
+  onChange={handleAuthChange}
+  required
+  style={authInputStyle}
+/>
 
           <input
             type="password"
@@ -748,33 +772,53 @@ if (!session) {
         )}
 
         {/* PROFILE PAGE */}
-        {active === "Profile" && (
-          <section className="simple-page">
-            <div className="card page-card profile-card">
-              <Avatar initials="YOU" color="purple" />
-              <h2>Your name</h2>
-              <p className="muted">@you · New member</p>
+       {active === "Profile" && (
+  <section className="simple-page">
+    <div className="card page-card profile-card">
 
-              <p>
-                Welcome to my ConnectHub profile. I'm here to connect and
-                share ideas.
-              </p>
+      <Avatar
+        initials={
+          userProfile?.full_name
+            ? userProfile.full_name
+                .split(" ")
+                .map((word) => word[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase()
+            : "U"
+        }
+        color="purple"
+      />
 
-              <div className="profile-numbers">
-                <span>
-                  <strong>
-                    {posts.filter((p) => p.name === "You").length}
-                  </strong>{" "}
-                  Posts
-                </span>
+      <h2>
+        {userProfile?.full_name || "Loading profile..."}
+      </h2>
 
-                <span>
-                  <strong>{following.length}</strong> Following
-                </span>
-              </div>
-            </div>
-          </section>
-        )}
+      <p className="muted">
+        @{userProfile?.username || "username"} · ConnectHub Member
+      </p>
+
+      <p>
+        {userProfile?.bio ||
+          "Welcome to my ConnectHub profile. I'm here to connect and share ideas."}
+      </p>
+
+      <div className="profile-numbers">
+        <span>
+          <strong>
+            {posts.filter((p) => p.name === "You").length}
+          </strong>{" "}
+          Posts
+        </span>
+
+        <span>
+          <strong>{following.length}</strong> Following
+        </span>
+      </div>
+
+    </div>
+  </section>
+)}
 
         {/* SETTINGS PAGE */}
         {active === "Settings" && (
