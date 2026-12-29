@@ -123,11 +123,7 @@ useEffect(() => {
 useEffect(() => {
   let cancelled = false;
 
-  async function loadPosts() {
-    useEffect(() => {
-  let cancelled = false;
-
-  async function loadComments() {
+  async function loadPosts() {{
     if (!session?.user) {
       setPostComments({});
       return;
@@ -196,8 +192,8 @@ useEffect(() => {
   return () => {
     cancelled = true;
   };
-}, [session]);
-    if (!session?.user) {
+    
+  if (!session?.user) {
       setPosts([]);
       setPostsLoading(false);
       return;
@@ -271,6 +267,82 @@ useEffect(() => {
     cancelled = true;
   };
 }, [session]);
+
+// Load saved comments
+useEffect(() => {
+  let cancelled = false;
+
+  async function loadComments() {
+    if (!session?.user) {
+      setPostComments({});
+      return;
+    }
+
+    const { data: commentsData, error } = await supabase
+      .from("comments")
+      .select("*")
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      console.error("Error loading comments:", error.message);
+      return;
+    }
+
+    const userIds = [
+      ...new Set(commentsData.map((comment) => comment.user_id)),
+    ];
+
+    let profilesData = [];
+
+    if (userIds.length > 0) {
+      const { data, error: profileError } = await supabase
+        .from("profiles")
+        .select("id, full_name, username, avatar_url")
+        .in("id", userIds);
+
+      if (profileError) {
+        console.error("Error loading comment authors:", profileError.message);
+      }
+
+      profilesData = data || [];
+    }
+
+    if (cancelled) return;
+
+    const groupedComments = {};
+
+    commentsData.forEach((comment) => {
+      const profile = profilesData.find(
+        (item) => item.id === comment.user_id
+      );
+
+      if (!groupedComments[comment.post_id]) {
+        groupedComments[comment.post_id] = [];
+      }
+
+      groupedComments[comment.post_id].push({
+        id: comment.id,
+        post_id: comment.post_id,
+        parent_comment_id: comment.parent_comment_id,
+        user_id: comment.user_id,
+        name: profile?.full_name || "ConnectHub Member",
+        username: profile?.username || "user",
+        avatar_url: profile?.avatar_url || null,
+        text: comment.content,
+        time: new Date(comment.created_at).toLocaleString(),
+      });
+    });
+
+    setPostComments(groupedComments);
+  }
+
+  loadComments();
+
+  return () => {
+    cancelled = true;
+  };
+}, [session]);
+
 useEffect(() => {
   if (!session?.user) return;
 
@@ -594,6 +666,7 @@ async function saveProfile(event) {
   }
 }
   // PUBLISH POST
+// ADD COMMENT
 async function addComment(postId, parentCommentId = null) {
   const text = commentInputs[postId]?.trim();
 
@@ -622,6 +695,39 @@ async function addComment(postId, parentCommentId = null) {
     setNotice("Unable to publish comment. Please try again.");
     return;
   }
+
+  const newComment = {
+    id: data.id,
+    post_id: data.post_id,
+    parent_comment_id: data.parent_comment_id,
+    user_id: data.user_id,
+    name: userProfile?.full_name || "ConnectHub Member",
+    username: userProfile?.username || "user",
+    avatar_url: userProfile?.avatar_url || null,
+    text: data.content,
+    time: "Just now",
+  };
+
+  setPostComments((current) => ({
+    ...current,
+    [postId]: [...(current[postId] || []), newComment],
+  }));
+
+  setPosts((current) =>
+    current.map((post) =>
+      post.id === postId
+        ? { ...post, comments: (post.comments || 0) + 1 }
+        : post
+    )
+  );
+
+  setCommentInputs((current) => ({
+    ...current,
+    [postId]: "",
+  }));
+}
+
+// PUBLISH POSTS
 async function publishPost(event) {
   event.preventDefault();
 
@@ -690,35 +796,20 @@ async function publishPost(event) {
 
   setActive("Home");
 }
-  const newComment = {
-    id: data.id,
-    post_id: data.post_id,
-    parent_comment_id: data.parent_comment_id,
-    user_id: data.user_id,
-    name: userProfile?.full_name || "ConnectHub Member",
-    username: userProfile?.username || "user",
-    avatar_url: userProfile?.avatar_url || null,
-    text: data.content,
-    time: "Just now",
-  };
 
-  setPostComments((current) => ({
-    ...current,
-    [postId]: [...(current[postId] || []), newComment],
-  }));
-
+// LIKE POSTS
+function toggleLike(id) {
   setPosts((current) =>
     current.map((post) =>
-      post.id === postId
-        ? { ...post, comments: (post.comments || 0) + 1 }
+      post.id === id
+        ? {
+            ...post,
+            liked: !post.liked,
+            likes: post.likes + (post.liked ? -1 : 1),
+          }
         : post
     )
   );
-
-  setCommentInputs((current) => ({
-    ...current,
-    [postId]: "",
-  }));
 }
   // LIKE POSTS
   function toggleLike(id) {
