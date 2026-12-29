@@ -135,12 +135,13 @@ useEffect(() => {
     }
 
     setUserProfile(data);
+
+    setProfileForm({
+      full_name: data.full_name || "",
+      username: data.username || "",
+      bio: data.bio || "",
+    });
   }
-  setProfileForm({
-  full_name: data.full_name || "",
-  username: data.username || "",
-  bio: data.bio || "",
-});
 
   loadUserProfile();
 }, [session]);
