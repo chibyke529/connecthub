@@ -232,7 +232,36 @@ async function signIn(event) {
     setAuthLoading(false);
   }
 }
+async function forgotPassword() {
+  setAuthError("");
+  setAuthMessage("");
 
+  if (!authForm.email.includes("@")) {
+    setAuthError("Please enter your registered email address.");
+    return;
+  }
+
+  setAuthLoading(true);
+
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      authForm.email,
+      {
+        redirectTo: window.location.origin,
+      }
+    );
+
+    if (error) throw error;
+
+    setAuthMessage(
+      "Password reset link sent! Please check your email."
+    );
+  } catch (error) {
+    setAuthError(error.message);
+  } finally {
+    setAuthLoading(false);
+  }
+}
 // LOGOUT USER
 async function signOut() {
   const { error } = await supabase.auth.signOut();
@@ -392,6 +421,24 @@ if (!session) {
             required
             style={authInputStyle}
           />
+          {authMode === "login" && (
+  <p style={{ textAlign: "right", marginTop: "-5px" }}>
+    <button
+      type="button"
+      onClick={forgotPassword}
+      disabled={authLoading}
+      style={{
+        border: "none",
+        background: "none",
+        color: "#2563eb",
+        cursor: "pointer",
+        fontSize: "14px",
+      }}
+    >
+      Forgot Password?
+    </button>
+  </p>
+)}
 
           {authError && (
             <p style={{ color: "red" }}>{authError}</p>
@@ -489,6 +536,23 @@ if (!session) {
           </div>
           <span className="more">···</span>
         </div>
+        <button
+  onClick={signOut}
+  style={{
+    width: "100%",
+    padding: "12px",
+    marginTop: "20px",
+    background: "#fee2e2",
+    color: "#dc2626",
+    border: "none",
+    borderRadius: "8px",
+    cursor: "pointer",
+    fontSize: "15px",
+    fontWeight: "bold",
+  }}
+>
+  Log Out
+</button>
       </aside>
 
       <main className="main-area">
