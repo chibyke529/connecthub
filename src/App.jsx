@@ -68,7 +68,8 @@ const authInputStyle = {
 // MAIN APP
 function App() {
   const [active, setActive] = useState("Home");
-  const [posts, setPosts] = useState(initialPosts);
+ const [posts, setPosts] = useState([]);
+const [postsLoading, setPostsLoading] = useState(true);
   const [openComments, setOpenComments] = useState({});
 const [commentInputs, setCommentInputs] = useState({});
 const [postComments, setPostComments] = useState({});
@@ -119,6 +120,84 @@ useEffect(() => {
 
   return () => subscription.unsubscribe();
 }, []);
+useEffect(() => {
+  let cancelled = false;
+
+  async function loadPosts() {
+    if (!session?.user) {
+      setPosts([]);
+      setPostsLoading(false);
+      return;
+    }
+
+    setPostsLoading(true);
+
+    const { data: postsData, error } = await supabase
+      .from("posts")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Error loading posts:", error.message);
+      setPostsLoading(false);
+      return;
+    }
+
+    const userIds = [
+      ...new Set(postsData.map((post) => post.user_id)),
+    ];
+
+    const { data: profilesData, error: profileError } =
+      await supabase
+        .from("profiles")
+        .select("id, full_name, username, avatar_url")
+        .in("id", userIds);
+
+    if (profileError) {
+      console.error("Error loading authors:", profileError.message);
+    }
+
+    if (cancelled) return;
+
+    const formattedPosts = postsData.map((post) => {
+      const profile = profilesData?.find(
+        (item) => item.id === post.user_id
+      );
+
+      const fullName =
+        profile?.full_name || "ConnectHub Member";
+
+      return {
+        id: post.id,
+        user_id: post.user_id,
+        name: fullName,
+        handle: "@" + (profile?.username || "user"),
+        avatar: fullName
+          .split(" ")
+          .map((word) => word[0])
+          .join("")
+          .slice(0, 2)
+          .toUpperCase(),
+        avatar_url: profile?.avatar_url || null,
+        time: new Date(post.created_at).toLocaleString(),
+        color: "purple",
+        text: post.content,
+        likes: 0,
+        comments: 0,
+        liked: false,
+      };
+    });
+
+    setPosts(formattedPosts);
+    setPostsLoading(false);
+  }
+
+  loadPosts();
+
+  return () => {
+    cancelled = true;
+  };
+}, [session]);
 useEffect(() => {
   if (!session?.user) return;
 
