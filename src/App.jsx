@@ -124,6 +124,79 @@ useEffect(() => {
   let cancelled = false;
 
   async function loadPosts() {
+    useEffect(() => {
+  let cancelled = false;
+
+  async function loadComments() {
+    if (!session?.user) {
+      setPostComments({});
+      return;
+    }
+
+    const { data: commentsData, error } = await supabase
+      .from("comments")
+      .select("*")
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      console.error("Error loading comments:", error.message);
+      return;
+    }
+
+    const userIds = [
+      ...new Set(commentsData.map((comment) => comment.user_id)),
+    ];
+
+    let profilesData = [];
+
+    if (userIds.length > 0) {
+      const { data, error: profileError } = await supabase
+        .from("profiles")
+        .select("id, full_name, username, avatar_url")
+        .in("id", userIds);
+
+      if (profileError) {
+        console.error("Error loading comment authors:", profileError.message);
+      }
+
+      profilesData = data || [];
+    }
+
+    if (cancelled) return;
+
+    const groupedComments = {};
+
+    commentsData.forEach((comment) => {
+      const profile = profilesData.find(
+        (item) => item.id === comment.user_id
+      );
+
+      if (!groupedComments[comment.post_id]) {
+        groupedComments[comment.post_id] = [];
+      }
+
+      groupedComments[comment.post_id].push({
+        id: comment.id,
+        post_id: comment.post_id,
+        parent_comment_id: comment.parent_comment_id,
+        user_id: comment.user_id,
+        name: profile?.full_name || "ConnectHub Member",
+        username: profile?.username || "user",
+        avatar_url: profile?.avatar_url || null,
+        text: comment.content,
+        time: new Date(comment.created_at).toLocaleString(),
+      });
+    });
+
+    setPostComments(groupedComments);
+  }
+
+  loadComments();
+
+  return () => {
+    cancelled = true;
+  };
+}, [session]);
     if (!session?.user) {
       setPosts([]);
       setPostsLoading(false);
@@ -521,17 +594,44 @@ async function saveProfile(event) {
   }
 }
   // PUBLISH POST
-  function addComment(postId) {
+async function addComment(postId, parentCommentId = null) {
   const text = commentInputs[postId]?.trim();
 
   if (!text) return;
 
+  if (!session?.user) {
+    setNotice("Please log in to comment.");
+    return;
+  }
+
+  const { data, error } = await supabase
+    .from("comments")
+    .insert([
+      {
+        post_id: postId,
+        user_id: session.user.id,
+        parent_comment_id: parentCommentId,
+        content: text,
+      },
+    ])
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Comment publishing error:", error.message);
+    setNotice("Unable to publish comment. Please try again.");
+    return;
+  }
+
   const newComment = {
-    id: Date.now(),
-    user_id: session?.user?.id,
+    id: data.id,
+    post_id: data.post_id,
+    parent_comment_id: data.parent_comment_id,
+    user_id: data.user_id,
     name: userProfile?.full_name || "ConnectHub Member",
+    username: userProfile?.username || "user",
     avatar_url: userProfile?.avatar_url || null,
-    text: text,
+    text: data.content,
     time: "Just now",
   };
 
@@ -552,65 +652,6 @@ async function saveProfile(event) {
     ...current,
     [postId]: "",
   }));
-}
-async function publishPost(event) {
-  event.preventDefault();
-
-  if (!draft.trim()) return;
-
-  if (!session?.user) {
-    setNotice("Please log in to publish a post.");
-    return;
-  }
-
-  const postContent = draft.trim();
-
-  const { data, error } = await supabase
-    .from("posts")
-    .insert([
-      {
-        user_id: session.user.id,
-        content: postContent,
-      },
-    ])
-    .select()
-    .single();
-
-  if (error) {
-    console.error("Post publishing error:", error.message);
-    setNotice("Unable to publish post. Please try again.");
-    return;
-  }
-
-  const newPost = {
-    id: data.id,
-    user_id: data.user_id,
-    name: userProfile?.full_name || "ConnectHub Member",
-    handle: "@" + (userProfile?.username || "user"),
-    avatar: userProfile?.full_name
-      ? userProfile.full_name
-          .split(" ")
-          .map((word) => word[0])
-          .join("")
-          .slice(0, 2)
-          .toUpperCase()
-      : "U",
-    avatar_url: userProfile?.avatar_url || null,
-    time: "Just now",
-    color: "purple",
-    text: data.content,
-    likes: 0,
-    comments: 0,
-    liked: false,
-  };
-
-  setPosts((current) => [newPost, ...current]);
-  setDraft("");
-  setNotice("Your post has been published!");
-
-  window.setTimeout(() => setNotice(""), 3000);
-
-  setActive("Home");
 }
   // LIKE POSTS
   function toggleLike(id) {
