@@ -131,33 +131,49 @@ useEffect(() => {
         schema: "public",
         table: "posts",
       },
-     (payload) => {
-  console.log("New post received:", payload.new);
+   async (payload) => {
+  const newPost = payload.new;
+
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("full_name, username, avatar_url")
+    .eq("id", newPost.user_id)
+    .single();
+
+  if (error) {
+    console.error("Unable to load post author:", error.message);
+  }
+
+  const fullName = profile?.full_name || "ConnectHub Member";
+
+  const postToDisplay = {
+    id: newPost.id,
+    user_id: newPost.user_id,
+    name: fullName,
+    handle: "@" + (profile?.username || "user"),
+    avatar: fullName
+      .split(" ")
+      .map((word) => word[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase(),
+    avatar_url: profile?.avatar_url || null,
+    time: "Just now",
+    color: "purple",
+    text: newPost.content,
+    likes: 0,
+    comments: 0,
+    liked: false,
+  };
 
   setPosts((current) => {
     const alreadyExists = current.some(
-      (post) => post.id === payload.new.id
+      (post) => post.id === newPost.id
     );
 
     if (alreadyExists) return current;
 
-    return [
-      {
-        id: payload.new.id,
-        user_id: payload.new.user_id,
-        name: "ConnectHub Member",
-        handle: "@user",
-        avatar: "U",
-        avatar_url: null,
-        time: "Just now",
-        color: "purple",
-        text: payload.new.content,
-        likes: 0,
-        comments: 0,
-        liked: false,
-      },
-      ...current,
-    ];
+    return [postToDisplay, ...current];
   });
 }
     )
