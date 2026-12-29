@@ -373,8 +373,7 @@ if (!session) {
               />
             </>
           )}
-
-         <input
+<input
   type="text"
   name="email"
   placeholder="Email Address or Username"
