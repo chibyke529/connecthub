@@ -514,7 +514,7 @@ if (!session) {
           ＋ <span>Create a post</span>
         </button>
 
-        <nav className="nav-list" aria-label="Main navigation">
+        <nav className="nav-list mobile-nav" aria-label="Main navigation">
           {navItems.map(([label, icon]) => (
             <button
               key={label}
@@ -528,14 +528,36 @@ if (!session) {
           ))}
         </nav>
 
-        <div className="sidebar-bottom">
-          <Avatar initials="YOU" color="purple" />
-          <div>
-            <strong>Your account</strong>
-            <span>@you</span>
-          </div>
-          <span className="more">···</span>
-        </div>
+       <div className="sidebar-bottom">
+  <Avatar
+    initials={
+      userProfile?.full_name
+        ? userProfile.full_name
+            .split(" ")
+            .map((word) => word[0])
+            .join("")
+            .slice(0, 2)
+            .toUpperCase()
+        : "U"
+    }
+    color="purple"
+  />
+
+  <div className="account-details">
+    <strong>
+      {userProfile?.full_name || "Loading account..."}
+    </strong>
+
+    <span>
+      @{userProfile?.username || "username"}
+    </span>
+
+    <span className="online-status">
+      <span className="online-dot"></span>
+      Online
+    </span>
+  </div>
+</div>
         <button
   onClick={signOut}
   style={{
