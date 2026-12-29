@@ -69,6 +69,9 @@ const authInputStyle = {
 function App() {
   const [active, setActive] = useState("Home");
   const [posts, setPosts] = useState(initialPosts);
+  const [openComments, setOpenComments] = useState({});
+const [commentInputs, setCommentInputs] = useState({});
+const [postComments, setPostComments] = useState({});
   const [draft, setDraft] = useState("");
   const [notice, setNotice] = useState("");
   const [following, setFollowing] = useState([]);
@@ -362,6 +365,38 @@ async function saveProfile(event) {
   }
 }
   // PUBLISH POST
+  function addComment(postId) {
+  const text = commentInputs[postId]?.trim();
+
+  if (!text) return;
+
+  const newComment = {
+    id: Date.now(),
+    user_id: session?.user?.id,
+    name: userProfile?.full_name || "ConnectHub Member",
+    avatar_url: userProfile?.avatar_url || null,
+    text: text,
+    time: "Just now",
+  };
+
+  setPostComments((current) => ({
+    ...current,
+    [postId]: [...(current[postId] || []), newComment],
+  }));
+
+  setPosts((current) =>
+    current.map((post) =>
+      post.id === postId
+        ? { ...post, comments: (post.comments || 0) + 1 }
+        : post
+    )
+  );
+
+  setCommentInputs((current) => ({
+    ...current,
+    [postId]: "",
+  }));
+}
 function publishPost(event) {
   event.preventDefault();
 
@@ -787,33 +822,74 @@ if (!session) {
                   </div>
 
                   <div className="post-actions">
-                    <button
-                      className={post.liked ? "liked" : ""}
-                      onClick={() => toggleLike(post.id)}
-                    >
-                      {post.liked ? "♥ Liked" : "♡ Like"}
-                    </button>
+  <button
+    className={post.liked ? "liked" : ""}
+    onClick={() => toggleLike(post.id)}
+  >
+    {post.liked ? "♥ Liked" : "♡ Like"}
+  </button>
 
-                    <button
-                      onClick={() =>
-                        setNotice(
-                          "Comments will be added in the next development stage."
-                        )
-                      }
-                    >
-                      ▢ Comment
-                    </button>
+  <button
+    onClick={() =>
+      setOpenComments((current) => ({
+        ...current,
+        [post.id]: !current[post.id],
+      }))
+    }
+  >
+    ▢ Comment ({post.comments || 0})
+  </button>
 
-                    <button
-                      onClick={() =>
-                        setNotice(
-                          "Post sharing will be added in a later version."
-                        )
-                      }
-                    >
-                      ↗ Share
-                    </button>
-                  </div>
+  <button onClick={() => setNotice("Share feature coming next!")}>
+    ↗ Share
+  </button>
+</div>
+
+{openComments[post.id] && (
+  <div className="comment-section">
+    <div className="comment-list">
+      {(postComments[post.id] || []).map((comment) => (
+        <div className="comment-item" key={comment.id}>
+          {comment.avatar_url ? (
+            <img src={comment.avatar_url} alt={comment.name} />
+          ) : (
+            <div className="comment-avatar">
+              {comment.name?.charAt(0).toUpperCase()}
+            </div>
+          )}
+
+          <div className="comment-content">
+            <strong>{comment.name}</strong>
+            <p>{comment.text}</p>
+            <small>{comment.time}</small>
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <form
+      className="comment-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        addComment(post.id);
+      }}
+    >
+      <input
+        type="text"
+        placeholder="Write a comment..."
+        value={commentInputs[post.id] || ""}
+        onChange={(event) =>
+          setCommentInputs((current) => ({
+            ...current,
+            [post.id]: event.target.value,
+          }))
+        }
+      />
+
+      <button type="submit">Post</button>
+    </form>
+  </div>
+)}
                 </article>
               ))}
             </section>
