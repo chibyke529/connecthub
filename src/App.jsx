@@ -397,14 +397,38 @@ async function saveProfile(event) {
     [postId]: "",
   }));
 }
-function publishPost(event) {
+async function publishPost(event) {
   event.preventDefault();
 
   if (!draft.trim()) return;
 
+  if (!session?.user) {
+    setNotice("Please log in to publish a post.");
+    return;
+  }
+
+  const postContent = draft.trim();
+
+  const { data, error } = await supabase
+    .from("posts")
+    .insert([
+      {
+        user_id: session.user.id,
+        content: postContent,
+      },
+    ])
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Post publishing error:", error.message);
+    setNotice("Unable to publish post. Please try again.");
+    return;
+  }
+
   const newPost = {
-    id: Date.now(),
-    user_id: session?.user?.id,
+    id: data.id,
+    user_id: data.user_id,
     name: userProfile?.full_name || "ConnectHub Member",
     handle: "@" + (userProfile?.username || "user"),
     avatar: userProfile?.full_name
@@ -418,7 +442,7 @@ function publishPost(event) {
     avatar_url: userProfile?.avatar_url || null,
     time: "Just now",
     color: "purple",
-    text: draft.trim(),
+    text: data.content,
     likes: 0,
     comments: 0,
     liked: false,
