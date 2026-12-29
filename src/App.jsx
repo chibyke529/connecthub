@@ -622,7 +622,74 @@ async function addComment(postId, parentCommentId = null) {
     setNotice("Unable to publish comment. Please try again.");
     return;
   }
+async function publishPost(event) {
+  event.preventDefault();
 
+  if (!draft.trim()) return;
+
+  if (!session?.user) {
+    setNotice("Please log in to publish a post.");
+    return;
+  }
+
+  const postContent = draft.trim();
+
+  const { data, error } = await supabase
+    .from("posts")
+    .insert([
+      {
+        user_id: session.user.id,
+        content: postContent,
+      },
+    ])
+    .select()
+    .single();
+
+  if (error) {
+    console.error("Post publishing error:", error.message);
+    setNotice("Unable to publish post. Please try again.");
+    return;
+  }
+
+  const fullName = userProfile?.full_name || "ConnectHub Member";
+
+  const newPost = {
+    id: data.id,
+    user_id: data.user_id,
+    name: fullName,
+    handle: "@" + (userProfile?.username || "user"),
+    avatar: fullName
+      .split(" ")
+      .map((word) => word[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase(),
+    avatar_url: userProfile?.avatar_url || null,
+    time: "Just now",
+    color: "purple",
+    text: data.content,
+    likes: 0,
+    comments: 0,
+    liked: false,
+  };
+
+  setPosts((current) => {
+    const alreadyExists = current.some(
+      (post) => post.id === newPost.id
+    );
+
+    if (alreadyExists) return current;
+
+    return [newPost, ...current];
+  });
+
+  setDraft("");
+  setNotice("Your post has been published!");
+
+  window.setTimeout(() => setNotice(""), 3000);
+
+  setActive("Home");
+}
   const newComment = {
     id: data.id,
     post_id: data.post_id,
