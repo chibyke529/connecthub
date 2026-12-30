@@ -171,3 +171,85 @@
 .comment-form button:hover {
   opacity: 0.9;
 }
+/* FOOTBALL HUB */
+
+.football-card {
+  overflow: hidden;
+}
+
+.football-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 14px 0;
+}
+
+.football-tabs button {
+  flex: 1;
+  padding: 8px 5px;
+  border: 1px solid #e5e7eb;
+  border-radius: 7px;
+  background: #f8fafc;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.football-tabs button.active {
+  background: #166534;
+  color: white;
+  border-color: #166534;
+}
+
+.football-table {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.football-table-header,
+.football-table-row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 28px 30px 30px;
+  gap: 4px;
+  align-items: center;
+  padding: 9px 2px;
+  font-size: 11px;
+}
+
+.football-table-header {
+  color: #64748b;
+  font-weight: 700;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.football-table-row {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.football-club {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+
+.football-table-row strong {
+  color: #166534;
+  text-align: right;
+}
+
+.football-refresh {
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px;
+  border: none;
+  border-radius: 7px;
+  background: #f1f5f9;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.football-refresh:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
