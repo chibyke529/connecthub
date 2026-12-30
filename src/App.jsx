@@ -992,6 +992,26 @@ async function fetchNotifications() {
 
   setNotificationsLoading(false);
 }
+async function markNotificationAsRead(id) {
+  const { error } = await supabase
+    .from("notifications")
+    .update({ is_read: true })
+    .eq("id", id)
+    .eq("recipient_id", session.user.id);
+
+  if (error) {
+    console.error("Mark as read error:", error.message);
+    return;
+  }
+
+  setNotifications((current) =>
+    current.map((item) =>
+      item.id === id ? { ...item, is_read: true } : item
+    )
+  );
+
+  setUnreadCount((current) => Math.max(0, current - 1));
+}
 // PUBLISH POSTS
 async function publishPost(event) {
   event.preventDefault();
@@ -1334,7 +1354,13 @@ placeholder="Email Address or Username"
               onClick={() => setActive(label)}
             >
               <span className="nav-icon">{icon}</span>
-              {label}
+            {label}
+
+{label === "Notifications" && unreadCount > 0 && (
+  <span className="notification-badge">
+    {unreadCount}
+  </span>
+)}
               {label === "Messages" && <span className="nav-dot" />}
             </button>
           ))}
@@ -2078,6 +2104,44 @@ placeholder="Email Address or Username"
             </div>
           </section>
         )}
+        {active === "Notifications" && (
+  <section className="simple-page">
+    <div className="card">
+      <h2>Notifications</h2>
+      <p>Stay updated with what's happening on ConnectHub.</p>
+
+      {notificationsLoading ? (
+        <p>Loading notifications...</p>
+      ) : notifications.length === 0 ? (
+        <p>You have no notifications yet.</p>
+      ) : (
+        notifications.map((item) => (
+          <div
+            key={item.id}
+            className={`notification-item ${
+              item.is_read ? "read" : "unread"
+            }`}
+          >
+            <div>
+              <strong>{item.message}</strong>
+              <small>
+                {new Date(item.created_at).toLocaleString()}
+              </small>
+              {!item.is_read && (
+  <button
+    className="mark-read-button"
+    onClick={() => markNotificationAsRead(item.id)}
+  >
+    Mark as read
+  </button>
+)}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  </section>
+)}
 
        {/* NOTIFICATIONS PAGE */}
 {active === "Notifications" && (
